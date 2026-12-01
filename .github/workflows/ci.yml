@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
   workflow_dispatch:
 
@@ -36,7 +36,9 @@ jobs:
 
   deploy:
     name: Deploy to cPanel
-    needs: [check]
+    needs:
+      - check
+      - engineering-preflight
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
@@ -82,3 +84,11 @@ jobs:
           SFTP_REMOTE: public_html
       - run: rm -f "$RUNNER_TEMP/deploy_key"
         if: always()
+  engineering-preflight:
+    name: Pre-deployment engineering checks
+    if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && (github.ref == 'refs/heads/main') && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/engineering-gates.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
